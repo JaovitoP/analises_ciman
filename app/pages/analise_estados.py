@@ -23,6 +23,14 @@ st.header('Analisador de focos por Estados')
 
 with st.sidebar:
 
+    modo = st.segmented_control(
+        "Período do ano atual",
+        options=["Até Hoje", "Mês Completo"],
+        default="Até Hoje",
+    )
+
+    incluir_mes_atual = modo != "Mês Completo"
+
     ano = st.selectbox(
         label="Selecione o ano",
         options=years,
@@ -55,13 +63,26 @@ if st.session_state.get("gerar_relatorio_estados"):
     if not ano_f:
         choose_ano_i_warning()
 
+    ano_atual = date.today().year
+    parcial = ano == ano_atual
+    mes_final = mes_disponivel(incluir_mes_atual) if parcial else 12
+
+    if parcial and incluir_mes_atual:
+        st.caption(
+            f"⚠️ {nome_mes(mes_final).capitalize()} está incompleto (dados até "
+            f"{date.today().day}/{date.today().month}). Os Z-scores mensal e anual "
+            "comparam um período parcial com meses completos e tendem a aparecer abaixo do real."
+        )
+
     with st.spinner('Gerando Tabela...'):
         resultados = []
         dados_graficos = []
         tabelas_estados = {}
 
         for estado in lista_estados:
-            res, tabela_estado = analisador_estado(estado, ano, ano_i, ano_f)
+            res, tabela_estado = analisador_estado(
+                estado, ano, ano_i, ano_f, incluir_mes_atual=incluir_mes_atual
+            )
             resultados.append(res)
             tabelas_estados[estado] = tabela_estado
 
@@ -76,24 +97,25 @@ if st.session_state.get("gerar_relatorio_estados"):
             .apply(cor_linha, axis=1, ano=ano)
             .format({col: formato_br for col in num_cols})
         )
-        st.dataframe(df_estados_style)
+        st.dataframe(df_estados_style, height="content", use_container_width=True)
 
     if not estados_selecionados:
         st.stop()
 
     for estado in estados_selecionados:
         df_focos = ajusta_serie_temporal(preparar_focos(f"estados/{estado}.csv"))
-        df_focos_var, stats = calcula_z_index(df_focos, ano_i, ano_f)
-        
-        df_anual, media_anual, desvio_anual, mes_final = calcula_z_anual(df_focos, ano_i, ano_f, ano_selecionado=ano)
-        df_anual_plot = df_anual
 
-        tabela_estado = tabelas_estados[estado]
+        df_anual, media_anual, desvio_anual, _ = calcula_z_anual(
+            df_focos, ano_i, ano_f,
+            ano_selecionado=ano,
+            incluir_mes_atual=incluir_mes_atual,
+        )
 
-        dados_graficos.append((estado, df_anual_plot, media_anual, desvio_anual, tabela_estado))
+        dados_graficos.append(
+            (estado, df_anual, media_anual, desvio_anual, tabelas_estados[estado])
+        )
 
-    ano_atual = date.today().year
-    if ano == ano_atual:
+    if parcial:
         st.subheader(f'📊 Relatório de {ano} (até {nome_mes(mes_final)})')
     else:
         st.subheader(f'📊 Relatório de {ano}')
@@ -104,13 +126,7 @@ if st.session_state.get("gerar_relatorio_estados"):
         col = cols[i % len(cols)]
         with col, st.container(border=True), st.spinner('Gerando gráfico...'):
             plot_annual_estados_graph(
-                estado,
-                df_anual_plot,
-                media_anual,
-                desvio_anual,
-                ano_i,
-                ano_f,
-                ano_selecionado=ano
+                estado, df_anual_plot, media_anual, desvio_anual,
+                ano_i, ano_f, ano_selecionado=ano
             )
-
-            st.dataframe(tabela_estado, use_container_width=True)
+            st.dataframe(tabela_estado, height="content", use_container_width=True)

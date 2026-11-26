@@ -15,6 +15,14 @@ header()
 st.header('Analisador de focos no Brasil')
 with st.sidebar:
 
+    modo = st.segmented_control(
+        "Período do ano atual",
+        options=["Até Hoje", "Mês Completo"],
+        default="Até Hoje",
+    )
+
+    incluir_mes_atual = modo != "Mês Completo"
+
     ano = st.selectbox(
         label="Selecione o ano",
         options=years,
@@ -49,14 +57,22 @@ if st.session_state.get("gerar_relatorio_brasil"):
         df_focos_var, stats = calcula_z_index(df_focos, ano_i, ano_f)
         df_focos_var = df_focos_var.drop(columns=['mean', 'mes', 'std'])
 
-        df_anual, media_anual, desvio_anual, mes_final = calcula_z_anual(df_focos, ano_i, ano_f, ano_selecionado=ano)
+        df_anual, media_anual, desvio_anual, mes_final = calcula_z_anual(df_focos, ano_i, ano_f, ano_selecionado=ano, incluir_mes_atual=incluir_mes_atual)
         df_anual_plot = df_anual
 
         tabela = tabela_relatorio(df_focos_var, stats, ano)
+        if ano == date.today().year:
+         tabela = tabela[tabela.index <= mes_final]
 
         ano_atual = date.today().year
         if ano == ano_atual:
             st.subheader(f'📊 Relatório de {ano} (até {nome_mes(mes_final)})')
+            if incluir_mes_atual:
+                st.caption(
+                    f"⚠️ {nome_mes(mes_final).capitalize()} está incompleto (dados até "
+                    f"{date.today().day}/{date.today().month}). Os Z-scores mensal e anual "
+                    "comparam um período parcial com meses completos e tendem a aparecer abaixo do real."
+                )
         else:
             st.subheader(f'📊 Relatório de {ano}')
 
@@ -72,7 +88,9 @@ if st.session_state.get("gerar_relatorio_brasil"):
             .apply(cor_linha, axis=1, ano=ano)
             .format({col: formato_br for col in num_cols})
         )
-        st.dataframe(df_brasil_style)
+
+        altura = (len(df_brasil) + 1) * 35 + 3  # linhas + cabeçalho
+        st.dataframe(df_brasil_style, height=altura, use_container_width=True)
 
     with st.container(border=True), st.spinner('Gerando gráfico...'):
         plot_annual_graph(df_anual_plot, media_anual, desvio_anual, ano_i, ano_f, ano_selecionado=ano)

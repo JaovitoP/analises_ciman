@@ -47,7 +47,7 @@ def ajusta_serie_temporal(df_focos):
   # Filtro Temporal
   df_focos = df_focos[df_focos.index >= '1998-06']
 
-  df_focos = df_focos[df_focos.index < pd.Period(datetime.now(), freq='M')]
+  df_focos = df_focos[df_focos.index <= pd.Period(datetime.now(), freq='M')]
 
   # Remover as colunas auxiliares
   df_focos = df_focos.drop(columns=['ano', 'mes', 'mes_num', 'data_str'])
@@ -167,8 +167,10 @@ def formato_br(x):
         return f"{int(x):,}".replace(",", ".")
     return f"{x:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
-def mes_disponivel():
+def mes_disponivel(incluir_mes_atual=False):
     hoje = datetime.now()
+    if incluir_mes_atual:
+        return hoje.month
     return hoje.month - 1 if hoje.month > 1 else 12
 
 
@@ -193,11 +195,11 @@ def calcula_z_index(df_focos, ano_inicio, ano_fim):
 
     return df, stats
 
-def calcula_z_anual(df_focos, ano_inicio, ano_fim, ano_selecionado=None):
+def calcula_z_anual(df_focos, ano_inicio, ano_fim, ano_selecionado=None, incluir_mes_atual=False):
     df = df_focos.copy()
     
     ano_atual = date.today().year
-    ultimo_mes = mes_disponivel()
+    ultimo_mes = mes_disponivel(incluir_mes_atual)
     
     df['ano'] = df.index.year
     df['mes'] = df.index.month

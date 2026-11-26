@@ -37,16 +37,19 @@ estados_formatados = {
     'tocantins': 'Tocantins'
 }
 
-def analisador_estado(estado, ano, ano_i, ano_f):
+def analisador_estado(estado, ano, ano_i, ano_f, incluir_mes_atual=False):
     url_focos_estado = f"estados/{estado}.csv"
     df_focos = ajusta_serie_temporal( preparar_focos(url_focos_estado) )
     df_focos = df_focos[df_focos.index.year <= date.today().year].copy() #até
     estado_nome = estados_formatados.get(estado, estado)
-    df_anual, media_anual, desvio_anual, mes_final = calcula_z_anual(df_focos, ano_i, ano_f, ano_selecionado=ano) # ANUAL
+    df_anual, media_anual, desvio_anual, mes_final = calcula_z_anual(df_focos, ano_i, ano_f, ano_selecionado=ano, incluir_mes_atual=incluir_mes_atual) # ANUAL
     df_focos_mes, stats_mes = calcula_z_index(df_focos, ano_i, ano_f) #MENSAL
 
     # Tabela mensal
     tabela = tabela_relatorio(df_focos_mes, stats_mes, ano)
+    if ano == date.today().year:
+        tabela = tabela[tabela.index <= mes_final]
+
     tabela[['Média histórica','Desvio histórico']] = tabela[['Média histórica','Desvio histórico']].astype(int)
 
     num_cols = tabela.select_dtypes(include='number').columns
